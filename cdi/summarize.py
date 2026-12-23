@@ -8,7 +8,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 from pathlib import Path
 
 from .extract import get_extractor
@@ -63,7 +62,7 @@ def render(rec, flags, urgency, queue) -> str:
     L += ["-" * 74, "  MEDICATIONS", "-" * 74]
     if f.status is FieldStatus.EXTRACTED and f.value:
         L += [f"    - {m.get('name','?'):<22}{m.get('dose') or '':<10}{m.get('frequency') or ''}"
-              for m in f.value]
+              for m in f.value if isinstance(m, dict)]
     else:
         L.append(f"    {f.display()}")
     L.append("")
@@ -71,8 +70,8 @@ def render(rec, flags, urgency, queue) -> str:
     f = rec.field("labs")
     L += ["-" * 74, "  LABORATORY RESULTS", "-" * 74]
     if f.status is FieldStatus.EXTRACTED and f.value:
-        L += [f"    - {l.get('name','?'):<24}{l.get('value')} {l.get('unit') or ''}"
-              for l in f.value]
+        L += [f"    - {lab.get('name','?'):<24}{lab.get('value')} {lab.get('unit') or ''}"
+              for lab in f.value if isinstance(lab, dict)]
     else:
         L.append(f"    {f.display()}")
     L.append("")

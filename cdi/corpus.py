@@ -19,6 +19,7 @@ Seeded, so the corpus and its labels are byte-reproducible.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import random
 from pathlib import Path
@@ -153,7 +154,7 @@ def _make_truth(rng, doc_type, idx):
         "chief_complaint": None, "smoking_status": None,
         "discharge_disposition": None, "follow_up_days": None,
         "diagnoses": [], "allergies": [], "medications": [], "labs": [],
-        "vitals": {k: None for k in ["bp_systolic", "bp_diastolic", "heart_rate", "temp_f", "spo2"]},
+        "vitals": dict.fromkeys(["bp_systolic", "bp_diastolic", "heart_rate", "temp_f", "spo2"]),
     }
 
     if doc_type in ("intake_form", "physician_note", "discharge_summary"):
@@ -209,7 +210,7 @@ def _render_narrative(rng, t):
              f"{_longdate(t['encounter_date'])}.")
 
     if t["chief_complaint"]:
-        L.append(f"He" if t["sex"] == "M" else "She")
+        L.append("He" if t["sex"] == "M" else "She")
         L[-1] += (f" attended {rng.choice(['complaining of', 'reporting', 'with a history of'])} "
                   f"{t['chief_complaint']}, which has been troubling "
                   f"{'him' if t['sex']=='M' else 'her'} for some weeks. "
@@ -238,7 +239,7 @@ def _render_narrative(rng, t):
 
     if t["document_type"] in ("intake_form", "discharge_summary"):
         if t["allergies"]:
-            L.append(f"There is a documented allergy to "
+            L.append("There is a documented allergy to "
                      + " and ".join(a.lower() for a in t["allergies"]) + ".")
         else:
             L.append(rng.choice(["No drug allergies were reported.",
@@ -398,10 +399,8 @@ def build(n=32, seed=20260814):
     DOC_DIR.mkdir(parents=True, exist_ok=True)
     GOLD_PATH.parent.mkdir(parents=True, exist_ok=True)
     for old in DOC_DIR.glob("*.txt"):
-        try:
+        with contextlib.suppress(OSError):
             old.unlink()
-        except OSError:
-            pass  # some mounts disallow unlink; filenames are deterministic so we overwrite
 
     types = (["intake_form"] * 8 + ["discharge_summary"] * 9 +
              ["lab_report"] * 7 + ["physician_note"] * 8)[:n]

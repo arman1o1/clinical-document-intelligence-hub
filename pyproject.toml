@@ -1,0 +1,78 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "clinical-document-intelligence-hub"
+version = "0.2.0"
+description = "Provenance-verified clinical document extraction, deterministic clinical reasoning, and triage routing."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "Arman" }]
+keywords = ["clinical-nlp", "healthcare", "document-intelligence", "extraction", "verification", "triage"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Healthcare Industry",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+dependencies = [
+    "pydantic>=2.6",
+    "pdfplumber>=0.11",
+    "Pillow>=10.0",
+]
+
+[project.optional-dependencies]
+ui = [
+    "streamlit>=1.40",
+    "pandas>=2.0",
+]
+ocr = [
+    "pytesseract>=0.3.10",
+]
+anthropic = [
+    "anthropic>=0.40",
+]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.8",
+    "mypy>=1.11",
+    "jsonschema>=4.0",
+    "matplotlib>=3.7",
+    "reportlab>=4.0",
+]
+all = [
+    "clinical-document-intelligence-hub[ui,ocr,anthropic]",
+]
+
+[project.scripts]
+cdi = "cdi.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/arman1o1/clinical-document-intelligence-hub"
+Repository = "https://github.com/arman1o1/clinical-document-intelligence-hub"
+
+[tool.setuptools.packages.find]
+include = ["cdi*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "C4", "RUF"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.10"
+ignore_missing_imports = true
+warn_unused_ignores = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

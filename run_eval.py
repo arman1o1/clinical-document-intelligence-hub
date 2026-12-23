@@ -13,9 +13,9 @@ from datetime import date
 from pathlib import Path
 
 from cdi.evaluate import run, to_markdown
-from cdi.inject import measure
 from cdi.ingest_eval import run as run_ingest
 from cdi.ingest_eval import to_markdown as ingest_markdown
+from cdi.inject import measure
 
 OUT = Path(__file__).parent / "outputs"
 
@@ -33,11 +33,11 @@ def main():
     for arm in arms:
         _, res = run(arm, a.k if arm == "anthropic" else 1, a.limit)
         results[arm] = res
-        (OUT / f"eval_{arm}.json").write_text(json.dumps(res, indent=2))
-        (OUT / f"eval_{arm}.md").write_text(to_markdown(arm, res))
+        (OUT / f"eval_{arm}.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+        (OUT / f"eval_{arm}.md").write_text(to_markdown(arm, res), encoding="utf-8")
 
     inj = measure(limit=a.limit)
-    (OUT / "eval_injection.json").write_text(json.dumps(inj, indent=2))
+    (OUT / "eval_injection.json").write_text(json.dumps(inj, indent=2), encoding="utf-8")
 
     L = ["# Evaluation report - Clinical Document Intelligence Hub", "",
          f"Generated {date.today().isoformat()}. Corpus: 32 synthetic clinical documents "
@@ -73,16 +73,16 @@ def main():
         ing_rows = run_ingest()
         L += ["## 3. " + ingest_markdown(ing_rows).lstrip("#").lstrip().replace(
             "Ingestion fidelity", "Ingestion fidelity", 1)]
-    except Exception as exc:                       # noqa: BLE001
+    except Exception as exc:
         ing_rows = []
         L += ["## 3. Ingestion fidelity", "", f"Not run: `{type(exc).__name__}: {exc}`", ""]
 
     for arm, res in results.items():
         L += [f"## 4. Per-field detail - `{arm}`", "", to_markdown(arm, res).split("## Per-field")[1]
               .replace("(verification ON)", "(verification ON)", 1)]
-    (OUT / "EVALUATION.md").write_text("\n".join(L))
+    (OUT / "EVALUATION.md").write_text("\n".join(L), encoding="utf-8")
 
-    print(f"\nwrote outputs/EVALUATION.md")
+    print("\nwrote outputs/EVALUATION.md")
     for arm, res in results.items():
         g = res["gated"]
         print(f"  [{arm}] silent error {g['silent_error_rate']:.1%} | "

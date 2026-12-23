@@ -61,7 +61,8 @@ def _ocr_image(img) -> str:
 def _load_pdf(path: Path) -> Ingested:
     import pdfplumber
 
-    notes, pages_text = [], []
+    notes: list[str] = []
+    pages_text: list[str] = []
     with pdfplumber.open(path) as pdf:
         n = len(pdf.pages)
         for page in pdf.pages:
@@ -97,7 +98,9 @@ def _load_image(path: Path) -> Ingested:
             "plus `pip install pytesseract`."
         )
     from PIL import Image
-    text = _ocr_image(Image.open(path))
+
+    with Image.open(path) as img:
+        text = _ocr_image(img)
     return Ingested(
         text=text.strip(), source_kind="image", ocr_used=True,
         notes=["Text obtained by OCR; downstream confidence is measured against the "
@@ -129,7 +132,13 @@ def load_document(path: str | Path) -> Ingested:
 def load_bytes(data: bytes, filename: str) -> Ingested:
     """Same, for an in-memory upload (Streamlit)."""
     import tempfile
+
+    allowed = TEXT_SUFFIXES | IMAGE_SUFFIXES | {".pdf"}
     suffix = Path(filename).suffix.lower() or ".txt"
+    if suffix not in allowed:
+        raise ValueError(
+            f"Unsupported file type '{suffix}'. Supported: {', '.join(sorted(allowed))}"
+        )
     with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as fh:
         fh.write(data)
         tmp = Path(fh.name)

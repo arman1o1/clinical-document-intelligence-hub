@@ -12,19 +12,22 @@ call is covered.
 """
 from __future__ import annotations
 
-import sys
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
+from cdi.extract import (
+    ALL_FIELDS,
+    AnthropicExtractor,
+    BaselineExtractor,
+    Extractor,
+    build_tool_schema,
+)
+from cdi.ingest import load_document
+from cdi.reason import evaluate
+from cdi.schema import FieldStatus
+from cdi.verify import adjudicate, presence_score
 
-from cdi.extract import (ALL_FIELDS, AnthropicExtractor, BaselineExtractor,  # noqa: E402
-                         Extractor, build_tool_schema)
-from cdi.ingest import load_document  # noqa: E402
-from cdi.reason import evaluate  # noqa: E402
-from cdi.schema import FieldStatus  # noqa: E402
-from cdi.verify import adjudicate, presence_score  # noqa: E402
+ROOT = Path(__file__).resolve().parent.parent
 
 DEMO = ROOT / "data" / "demo" / "DEMO_discharge_summary.txt"
 DOC = DEMO.read_text(encoding="utf-8")

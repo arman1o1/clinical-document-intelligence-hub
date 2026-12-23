@@ -19,7 +19,6 @@ from __future__ import annotations
 import random
 
 from .extract import ALL_FIELDS, BaselineExtractor
-from .schema import VITAL_FIELDS
 
 FAKE_NAMES = ["Jonathan Fairweather", "Amrita Deshmukh", "Gregory Nunes", "Helen Ashworth"]
 FAKE_DX = ["Pulmonary Embolism", "Acute Pancreatitis", "Septic Arthritis"]
@@ -39,7 +38,7 @@ class InjectingExtractor(BaselineExtractor):
         self.rate = rate
         self.rng = random.Random(seed)
         self.injected: dict[str, set[str]] = {}
-        self._doc = None
+        self._doc: str | None = None
 
     def extract(self, doc_id, text, k=1):
         self._doc = doc_id
@@ -74,7 +73,8 @@ class InjectingExtractor(BaselineExtractor):
             if corrupted != cell["value"]:
                 cell["value"] = corrupted          # evidence quote deliberately left intact
                 out[f] = cell
-                self.injected[self._doc].add(f)
+                if self._doc is not None:
+                    self.injected[self._doc].add(f)
         return out
 
 
@@ -82,10 +82,11 @@ def measure(rate=0.25, seed=7, limit=None):
     """Return catch-rate stats for injected fabrications."""
     import json
     from pathlib import Path
+
     from .schema import FieldStatus
 
     root = Path(__file__).resolve().parent.parent
-    rows = json.loads((root / "data" / "gold" / "gold_labels.json").read_text())
+    rows = json.loads((root / "data" / "gold" / "gold_labels.json").read_text(encoding="utf-8"))
     if limit:
         rows = rows[:limit]
 

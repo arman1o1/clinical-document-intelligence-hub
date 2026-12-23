@@ -1,5 +1,9 @@
 # Clinical Document Intelligence Hub
 
+[![CI](https://github.com/arman1o1/clinical-document-intelligence-hub/actions/workflows/ci.yml/badge.svg)](https://github.com/arman1o1/clinical-document-intelligence-hub/actions/workflows/ci.yml)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
+![License: MIT](https://img.shields.io/badge/license-MIT-green)
+
 **Firstsource POC submission — Arman**
 
 Unstructured clinical documents in, verified structured records out, triaged to the queue that should act on them.
@@ -108,8 +112,10 @@ The suite covers the verification gates, the ingestion routes, and — most impo
 
 ```bash
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+pip install -e ".[ui,ocr,anthropic]"                # or: uv pip install -e ".[all,dev]"
 ```
+
+Optional extras in `pyproject.toml`: `ui` (Streamlit + pandas), `ocr` (`pytesseract`), `anthropic` (Claude SDK), `dev` (`pytest`, `ruff`, `mypy`, fixture tools), or `all`. `requirements.txt` and `packages.txt` remain intact for Streamlit Cloud deployments.
 
 No API key is needed for the baseline arm, the full evaluation harness, or the UI.
 
@@ -122,26 +128,27 @@ export ANTHROPIC_API_KEY=sk-ant-...      # Windows: set ANTHROPIC_API_KEY=sk-ant
 ## Running it
 
 ```bash
-# Interactive demo
+# Unified CLI (installed via pyproject.toml)
+cdi summarize data/demo/DEMO_discharge_summary.txt
+cdi summarize data/demo/DEMO_discharge_summary.pdf --json
+cdi eval --arm baseline                      # baseline + fault injection, no key needed
+cdi ingest-eval                              # compare text, PDF, scanned PDF, image
+cdi app                                      # launches the Streamlit dashboard
+
+# Equivalent legacy entrypoints (fully preserved)
 streamlit run app.py
-
-# Single document to the console -- text, PDF, scanned PDF or image
-python -m cdi.summarize data/demo/DEMO_discharge_summary.txt
-python -m cdi.summarize data/demo/DEMO_discharge_summary.pdf
 python -m cdi.summarize data/demo/DEMO_discharge_summary_scan.png
-python -m cdi.summarize data/documents/DOC018.txt --arm anthropic --json
-
-# Evaluation
-python run_eval.py                          # baseline + fault injection, no key needed
-python run_eval.py --arm anthropic --k 3    # LLM arm with self-consistency
+python run_eval.py --arm anthropic --k 3     # LLM arm with self-consistency
 python run_eval.py --arm both
 
 # Regenerate the corpus and the PDF/scan fixtures (seeded, reproducible)
 python cdi/corpus.py
 python assets/make_fixtures.py
 
-# Tests
-python tests/test_pipeline.py
+# Tests, linting, and type checking
+pytest -v
+ruff check cdi tests app.py run_eval.py
+mypy cdi run_eval.py
 ```
 
 ### Optional: OCR
@@ -168,7 +175,8 @@ cdi/inject.py      fault injection to measure the verification layer without an 
 cdi/corpus.py      seeded synthetic corpus generator + gold labels
 cdi/ingest_eval.py what each ingestion route costs, measured
 cdi/summarize.py   console renderer
-tests/             22 tests, including the LLM path via a canned tool-use payload
+cdi/cli.py         unified `cdi` CLI entrypoint
+tests/             CPU-runnable pytest suite (verification, rules, CLI, ingestion, LLM path)
 app.py             Streamlit UI
 run_eval.py        consolidated evaluation report
 ```

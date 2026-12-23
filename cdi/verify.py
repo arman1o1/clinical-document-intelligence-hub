@@ -31,6 +31,7 @@ that looks right and one a clinician could sign off on.
 """
 from __future__ import annotations
 
+import math
 import re
 from difflib import SequenceMatcher
 
@@ -116,12 +117,17 @@ def _spell(n: int) -> str:
 
 def _numeric_present(value: float, document: str) -> float:
     """Digits, spelled-out words, or the Celsius equivalent of a Fahrenheit value."""
+    if not math.isfinite(value):
+        return 0.0
     if re.search(rf"(?<![\d.]){re.escape(f'{value:g}')}(?![\d])", document):
         return 1.0
     nd = _norm(document)
-    if float(value).is_integer() and 0 <= value < 1000:
-        if _spell(int(value)).replace("-", " ") in nd.replace("-", " "):
-            return 1.0
+    if (
+        float(value).is_integer()
+        and 0 <= value < 1000
+        and _spell(int(value)).replace("-", " ") in nd.replace("-", " ")
+    ):
+        return 1.0
     # temperature recorded in Celsius, extracted (correctly) in Fahrenheit
     if 90 <= value <= 110:
         c = round((value - 32) * 5 / 9, 1)
