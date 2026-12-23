@@ -9,7 +9,9 @@ card and into a review queue rather than displayed with a quiet caveat.
 """
 from __future__ import annotations
 
+import html
 import json
+import math
 import os
 from pathlib import Path
 
@@ -52,7 +54,11 @@ def load_docs():
 
 
 def conf_bar(c: float) -> str:
-    filled = int(round(c * 10))
+    val = float(c)
+    if not math.isfinite(val):
+        return "░" * 10
+    clamped = max(0.0, min(1.0, val))
+    filled = round(clamped * 10)
     return "█" * filled + "░" * (10 - filled)
 
 
@@ -82,7 +88,7 @@ def _api_key() -> str | None:
     try:
         if "ANTHROPIC_API_KEY" in st.secrets:
             return st.secrets["ANTHROPIC_API_KEY"]
-    except Exception:                                  # noqa: BLE001
+    except Exception:
         pass                                           # no secrets.toml -- fine
     return os.environ.get("ANTHROPIC_API_KEY")
 
@@ -121,7 +127,7 @@ if src == "Sample corpus":
     try:
         ingested = load_document((DEMO if kind == "demo" else DOCS) / name)
         text = ingested.text
-    except Exception as exc:                       # noqa: BLE001
+    except Exception as exc:
         st.sidebar.error(f"{type(exc).__name__}: {exc}")
     if kind == "demo":
         st.sidebar.caption("Demo fixture - excluded from all evaluation metrics.")
@@ -135,7 +141,7 @@ else:
         try:
             ingested = load_bytes(up.read(), up.name)
             text, doc_id = ingested.text, Path(up.name).stem
-        except Exception as exc:                   # noqa: BLE001
+        except Exception as exc:
             st.sidebar.error(f"{type(exc).__name__}: {exc}")
     elif pasted.strip():
         text = pasted
@@ -159,7 +165,7 @@ with tab_run:
         st.warning(
             f"This document was read as **{ingested.source_kind}** via OCR. Every "
             "confidence score below is measured against the transcription, not the "
-            "original page — treat withheld fields as expected rather than anomalous.")
+            "original page - treat withheld fields as expected rather than anomalous.")
     elif ingested is not None and ingested.source_kind != "text":
         st.caption(f"Ingested as `{ingested.source_kind}`"
                    + (f" · {ingested.pages} pages" if ingested.pages > 1 else ""))
@@ -173,7 +179,7 @@ with tab_run:
         try:
             with st.spinner(f"Extracting with `{arm}`..."):
                 rec = get_extractor(arm).extract(doc_id, text, k=k)
-        except Exception as exc:                      # noqa: BLE001
+        except Exception as exc:
             st.error(f"{type(exc).__name__}: {exc}")
             st.caption("Falling back to the deterministic baseline arm.")
             rec = BaselineExtractor().extract(doc_id, text)
@@ -192,21 +198,21 @@ with tab_run:
         st.subheader("Patient summary card")
         c = st.columns(4)
         for col, (lbl, f) in zip(c, [("Patient", "patient_name"), ("Age", "age"),
-                                     ("Sex", "sex"), ("MRN", "mrn")]):
+                                     ("Sex", "sex"), ("MRN", "mrn")], strict=True):
             with col:
                 render_field(lbl, rec.field(f))
         c = st.columns(4)
         for col, (lbl, f, u) in zip(c, [("BP systolic", "bp_systolic", " mmHg"),
                                         ("BP diastolic", "bp_diastolic", " mmHg"),
                                         ("Heart rate", "heart_rate", " bpm"),
-                                        ("SpO2", "spo2", " %")]):
+                                        ("SpO2", "spo2", " %")], strict=True):
             with col:
                 render_field(lbl, rec.field(f), u)
         c = st.columns(4)
         for col, (lbl, f, u) in zip(c, [("Temperature", "temp_f", " F"),
                                         ("Encounter date", "encounter_date", ""),
                                         ("Follow-up", "follow_up_days", " days"),
-                                        ("Smoking", "smoking_status", "")]):
+                                        ("Smoking", "smoking_status", "")], strict=True):
             with col:
                 render_field(lbl, rec.field(f), u)
 
@@ -236,8 +242,8 @@ with tab_run:
         lab = rec.field("labs")
         st.markdown("**Laboratory results**")
         if lab.status is FieldStatus.EXTRACTED and lab.value:
-            st.dataframe([{"Test": l.get("name"), "Value": l.get("value"),
-                           "Unit": l.get("unit")} for l in lab.value],
+            st.dataframe([{"Test": item.get("name"), "Value": item.get("value"),
+                           "Unit": item.get("unit")} for item in lab.value],
                          width="stretch", hide_index=True)
         else:
             st.write(lab.display())
@@ -249,8 +255,9 @@ with tab_run:
             st.markdown(
                 f"<div style='border-left:4px solid {SEV_COLOR[f.severity]};padding:6px 12px;"
                 f"margin-bottom:6px;background:rgba(128,128,128,0.07)'>"
-                f"<b>{f.message}</b><br><span style='font-size:0.82rem;opacity:.75'>"
-                f"{f.severity.value.upper()} · <code>{f.rule_id}</code> · {f.basis}</span></div>",
+                f"<b>{html.escape(f.message)}</b><br><span style='font-size:0.82rem;opacity:.75'>"
+                f"{html.escape(f.severity.value.upper())} · <code>{html.escape(f.rule_id)}</code>"
+                f" · {html.escape(f.basis)}</span></div>",
                 unsafe_allow_html=True)
 
         gaps = rec.review_queue()
@@ -274,7 +281,7 @@ with tab_eval:
     else:
         pick = st.selectbox("Extraction arm", arms_avail,
                             index=arms_avail.index("anthropic") if "anthropic" in arms_avail else 0)
-        g = json.loads((OUT / f"eval_{pick}.json").read_text())["gated"]
+        g = json.loads((OUT / f"eval_{pick}.json").read_text(encoding="utf-8"))["gated"]
         c = st.columns(4)
         c[0].metric("Silent error rate", f"{g['silent_error_rate']:.1%}",
                     help="Of fields shown to a human, the fraction that were wrong.")
@@ -282,7 +289,7 @@ with tab_eval:
         c[2].metric("Abstention rate", f"{g['abstention_rate']:.1%}")
         c[3].metric("Doc-type accuracy", f"{g['doc_type_accuracy']:.1%}")
         if inj.exists():
-            i = json.loads(inj.read_text())
+            i = json.loads(inj.read_text(encoding="utf-8"))
             st.markdown("**Verification layer under fault injection**")
             c = st.columns(3)
             c[0].metric("Fabrication catch rate", f"{i['catch_rate']:.1%}")
@@ -294,4 +301,4 @@ with tab_eval:
         rep = OUT / "EVALUATION.md"
         if rep.exists():
             with st.expander("Full evaluation report"):
-                st.markdown(rep.read_text())
+                st.markdown(rep.read_text(encoding="utf-8"))

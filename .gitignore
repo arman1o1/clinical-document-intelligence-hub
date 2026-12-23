@@ -1,9 +1,17 @@
 __pycache__/
-*.pyc
+*.py[cod]
 .env
 .venv/
 venv/
 .DS_Store
+
+# packaging, test, and linter caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+build/
+dist/
+*.egg-info/
 
 # build tooling for the deck/diagram -- not part of the deliverable
 node_modules/

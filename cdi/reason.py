@@ -18,7 +18,8 @@ would require clinical governance sign-off before any real deployment.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import math
+from dataclasses import dataclass
 from enum import Enum
 
 from .schema import PatientRecord
@@ -87,22 +88,38 @@ HIGH_RISK_DX = {"congestive heart failure", "acute coronary syndrome", "copd",
                 "chronic kidney disease stage 3"}
 
 
+def _finite_num(value) -> float | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        num = float(value)
+    except (TypeError, ValueError):
+        return None
+    return num if math.isfinite(num) else None
+
+
 def _labs(rec: PatientRecord) -> dict[str, float]:
     if not rec.labs.usable or not rec.labs.value:
         return {}
     out = {}
     for lb in rec.labs.value:
-        try:
-            out[str(lb.get("name", "")).strip().lower()] = float(lb.get("value"))
-        except (TypeError, ValueError):
+        if not isinstance(lb, dict):
             continue
+        val = _finite_num(lb.get("value"))
+        if val is None:
+            continue
+        out[str(lb.get("name", "")).strip().lower()] = val
     return out
 
 
 def _med_names(rec: PatientRecord) -> list[str]:
     if not rec.medications.usable or not rec.medications.value:
         return []
-    return [str(m.get("name", "")).strip().lower() for m in rec.medications.value]
+    return [
+        str(m.get("name", "")).strip().lower()
+        for m in rec.medications.value
+        if isinstance(m, dict)
+    ]
 
 
 def evaluate(rec: PatientRecord) -> tuple[list[Flag], int, Queue]:
@@ -132,10 +149,10 @@ def evaluate(rec: PatientRecord) -> tuple[list[Flag], int, Queue]:
     # --- vitals -------------------------------------------------------------
     def v(n):
         f = rec.field(n)
-        return f.value if f.usable else None
+        return _finite_num(f.value) if f.usable else None
 
     sbp, dbp, hr, spo2, temp = v("bp_systolic"), v("bp_diastolic"), v("heart_rate"), v("spo2"), v("temp_f")
-    if (sbp and sbp >= 180) or (dbp and dbp >= 120):
+    if (sbp is not None and sbp >= 180) or (dbp is not None and dbp >= 120):
         flags.append(Flag("VITAL.hypertensive_crisis", Severity.CRITICAL,
                           "Hypertensive crisis range", f"BP={sbp}/{dbp}", Queue.IMMEDIATE))
     if spo2 is not None and spo2 < 90:

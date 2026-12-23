@@ -13,13 +13,17 @@ Two arms, same interface, same verification path:
 """
 from __future__ import annotations
 
-import json
 import os
 import re
 from abc import ABC, abstractmethod
 
-from .schema import (LIST_FIELDS, SCALAR_FIELDS, VITAL_FIELDS, DocumentType,
-                     ExtractedField, FieldStatus, PatientRecord)
+from .schema import (
+    LIST_FIELDS,
+    SCALAR_FIELDS,
+    VITAL_FIELDS,
+    DocumentType,
+    PatientRecord,
+)
 from .verify import adjudicate
 
 ALL_FIELDS = SCALAR_FIELDS + LIST_FIELDS + VITAL_FIELDS
@@ -79,7 +83,7 @@ def build_tool_schema():
     }
     props["document_type"] = {"type": "string",
                               "enum": [d.value for d in DocumentType if d != DocumentType.UNKNOWN]}
-    return {"type": "object", "properties": props, "required": ["document_type"] + ALL_FIELDS}
+    return {"type": "object", "properties": props, "required": ["document_type", *ALL_FIELDS]}
 
 
 SYSTEM = """You are a clinical document extraction engine used by hospital administrative staff.
@@ -109,7 +113,7 @@ class Extractor(ABC):
         signal worthless.
         """
         runs = [self.raw(text, i) for i in range(max(1, k))]
-        primary = runs[0]
+        primary = runs[0] if isinstance(runs[0], dict) else {}
         rec = PatientRecord(doc_id=doc_id)
         try:
             rec.document_type = DocumentType(primary.get("document_type", "unknown"))
@@ -117,8 +121,12 @@ class Extractor(ABC):
             rec.document_type = DocumentType.UNKNOWN
 
         for f in ALL_FIELDS:
-            cell = primary.get(f) or {}
-            samples = [(r.get(f) or {}).get("value") for r in runs]
+            raw_cell = primary.get(f)
+            cell = raw_cell if isinstance(raw_cell, dict) else {}
+            samples = []
+            for r in runs:
+                item = r.get(f) if isinstance(r, dict) else None
+                samples.append(item.get("value") if isinstance(item, dict) else None)
             fld = adjudicate(cell.get("value"), cell.get("evidence"), text, samples)
             if f in VITAL_FIELDS:
                 rec.vitals[f] = fld
@@ -133,19 +141,19 @@ class AnthropicExtractor(Extractor):
     def __init__(self, model=None, temperature=0.0):
         import anthropic  # imported lazily so the baseline arm needs no SDK
         self.client = anthropic.Anthropic()
-        self.model = model or os.environ.get("CDI_MODEL", "claude-sonnet-5")
+        self.model = model or os.environ.get("CDI_MODEL") or "claude-sonnet-5-6"
         self.temperature = temperature
         self.tool = {"name": "record_extraction",
                      "description": "Record every extracted field with its supporting evidence span.",
                      "input_schema": build_tool_schema()}
 
     def raw(self, text: str, sample_idx: int = 0) -> dict:
-        # consistency samples need diversity; the primary stays greedy
-        temp = self.temperature if sample_idx == 0 else max(self.temperature, 0.7)
+        # Claude 5.x rejects sampling parameters (temperature) and forced tool_choice
+        # when adaptive thinking is active; SYSTEM instructs calling record_extraction.
         msg = self.client.messages.create(
-            model=self.model, max_tokens=4096, temperature=temp,
+            model=self.model, max_tokens=4096,
             system=SYSTEM, tools=[self.tool],
-            tool_choice={"type": "tool", "name": "record_extraction"},
+            tool_choice={"type": "auto"},
             messages=[{"role": "user", "content": f"<document>\n{text}\n</document>"}],
         )
         for block in msg.content:
@@ -313,5 +321,14 @@ class BaselineExtractor(Extractor):
         return {"value": labs, "evidence": blk.strip()[:400] or None}
 
 
+_EXTRACTORS: dict[str, type[Extractor]] = {
+    "baseline": BaselineExtractor,
+    "anthropic": AnthropicExtractor,
+}
+
+
 def get_extractor(name: str) -> Extractor:
-    return {"baseline": BaselineExtractor, "anthropic": AnthropicExtractor}[name]()
+    if name not in _EXTRACTORS:
+        supported = ", ".join(sorted(_EXTRACTORS))
+        raise ValueError(f"Unknown extractor arm {name!r}. Supported: {supported}")
+    return _EXTRACTORS[name]()

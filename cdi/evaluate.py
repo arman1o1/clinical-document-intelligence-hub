@@ -20,10 +20,10 @@ import json
 from collections import defaultdict
 from difflib import SequenceMatcher
 from pathlib import Path
+from typing import Any
 
 from .extract import get_extractor
-from .schema import (LIST_FIELDS, SCALAR_FIELDS, VITAL_FIELDS, FieldStatus,
-                     PatientRecord)
+from .schema import LIST_FIELDS, SCALAR_FIELDS, VITAL_FIELDS, FieldStatus, PatientRecord
 
 ROOT = Path(__file__).resolve().parent.parent
 DOC_DIR, GOLD = ROOT / "data" / "documents", ROOT / "data" / "gold" / "gold_labels.json"
@@ -93,9 +93,20 @@ def gold_of(gold_row, field):
 
 
 def score(records: dict[str, PatientRecord], gold_rows: list[dict], gated=True) -> dict:
-    per = defaultdict(lambda: dict(surfaced=0, correct=0, wrong=0, withheld=0,
-                                   missed=0, correct_absent=0, spurious=0))
-    lp = defaultdict(lambda: dict(p=[], r=[], f=[], fp=0, fn=0))
+    per: dict[str, dict[str, int]] = defaultdict(
+        lambda: {
+            "surfaced": 0,
+            "correct": 0,
+            "wrong": 0,
+            "withheld": 0,
+            "missed": 0,
+            "correct_absent": 0,
+            "spurious": 0,
+        }
+    )
+    lp: dict[str, dict[str, Any]] = defaultdict(
+        lambda: {"p": [], "r": [], "f": [], "fp": 0, "fn": 0}
+    )
     doc_ok = 0
 
     for row in gold_rows:
@@ -137,8 +148,11 @@ def score(records: dict[str, PatientRecord], gold_rows: list[dict], gated=True) 
                 continue
             pv = fld.value if (fld.value is not None) else []
             p, r, f1, fp, fn = list_prf(f, pv, gv)
-            lp[f]["p"].append(p); lp[f]["r"].append(r); lp[f]["f"].append(f1)
-            lp[f]["fp"] += fp; lp[f]["fn"] += fn
+            lp[f]["p"].append(p)
+            lp[f]["r"].append(r)
+            lp[f]["f"].append(f1)
+            lp[f]["fp"] += fp
+            lp[f]["fn"] += fn
             per[f]["surfaced"] += 1
             if f1 >= 0.999:
                 per[f]["correct"] += 1
@@ -170,7 +184,7 @@ def score(records: dict[str, PatientRecord], gold_rows: list[dict], gated=True) 
 
 
 def run(arm="baseline", k=1, limit=None):
-    gold_rows = json.loads(GOLD.read_text())
+    gold_rows = json.loads(GOLD.read_text(encoding="utf-8"))
     if limit:
         gold_rows = gold_rows[:limit]
     ex = get_extractor(arm)
@@ -218,8 +232,8 @@ def main():
 
     _, res = run(a.arm, a.k, a.limit)
     OUT.mkdir(exist_ok=True)
-    (OUT / f"eval_{a.arm}.json").write_text(json.dumps(res, indent=2))
-    (OUT / f"eval_{a.arm}.md").write_text(to_markdown(a.arm, res))
+    (OUT / f"eval_{a.arm}.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
+    (OUT / f"eval_{a.arm}.md").write_text(to_markdown(a.arm, res), encoding="utf-8")
     g = res["gated"]
     print(f"[{a.arm}] silent error {g['silent_error_rate']:.1%} | "
           f"abstention {g['abstention_rate']:.1%} | surfaced {g['fields_surfaced']}")

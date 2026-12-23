@@ -92,7 +92,7 @@ def run(arm="baseline"):
             ing = load_document(path)
             rec = ex.extract(name, ing.text)
             flags, urgency, queue = evaluate(rec)
-        except Exception as exc:                       # noqa: BLE001
+        except Exception as exc:
             rows.append({"route": label, "error": f"{type(exc).__name__}: {exc}"})
             continue
 

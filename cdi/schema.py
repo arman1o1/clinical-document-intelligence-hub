@@ -8,7 +8,7 @@ because the reviewer cannot check it without re-reading the whole document.
 from __future__ import annotations
 
 from enum import Enum
-from typing import Any, Optional
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -31,10 +31,10 @@ class FieldStatus(str, Enum):
 class ExtractedField(BaseModel):
     """A single extracted value plus everything needed to audit it."""
     value: Any = None
-    evidence: Optional[str] = None
+    evidence: str | None = None
     confidence: float = 0.0
     status: FieldStatus = FieldStatus.NOT_PRESENT
-    agreement: Optional[float] = None  # self-consistency across samples, if k>1
+    agreement: float | None = None  # self-consistency across samples, if k>1
     dropped_items: int = 0             # list entries removed as unsupported by the document
 
     @property
@@ -53,22 +53,22 @@ class ExtractedField(BaseModel):
 
 class Medication(BaseModel):
     name: str
-    dose: Optional[str] = None
-    frequency: Optional[str] = None
+    dose: str | None = None
+    frequency: str | None = None
 
 
 class LabResult(BaseModel):
     name: str
-    value: Optional[float] = None
-    unit: Optional[str] = None
+    value: float | None = None
+    unit: str | None = None
 
 
 class Vitals(BaseModel):
-    bp_systolic: Optional[int] = None
-    bp_diastolic: Optional[int] = None
-    heart_rate: Optional[int] = None
-    temp_f: Optional[float] = None
-    spo2: Optional[int] = None
+    bp_systolic: int | None = None
+    bp_diastolic: int | None = None
+    heart_rate: int | None = None
+    temp_f: float | None = None
+    spo2: int | None = None
 
 
 # Scalar fields the extractor is scored on. Ordering here drives the eval report
